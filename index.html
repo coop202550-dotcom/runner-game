@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Runner Boss Chase</title>
+<style>
+body { margin:0; background:black; overflow:hidden; }
+canvas { display:block; margin:0 auto; background:#111; }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="800" height="450"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+// PLAYER
+const player = {
+    x: 100,
+    y: 350,
+    w: 30,
+    h: 30,
+    vy: 0,
+    onGround: true
+};
+
+// WORLD
+let speed = 6;
+let distance = 0;
+let state = "run"; // run or boss
+
+let obstacles = [];
+let boss = null;
+
+// BOSS
+let bossData = {
+    x: 1200,
+    y: 320,
+    w: 120,
+    h: 120,
+    hp: 20,
+    active: false
+};
+
+// INPUT
+let keys = {};
+document.addEventListener("keydown", e => keys[e.code] = true);
+document.addEventListener("keyup", e => keys[e.code] = false);
+
+// SPAWN OBSTACLES
+function spawnObstacle() {
+    obstacles.push({
+        x: 900,
+        y: 350,
+        w: 30,
+        h: 30,
+        type: Math.random() < 0.7 ? "red" : "safe"
+    });
+}
+
+// RESET
+function reset() {
+    player.x = 100;
+    player.y = 350;
+    player.vy = 0;
+    distance = 0;
+    speed = 6;
+    obstacles = [];
+    state = "run";
+    bossData.active = false;
+    bossData.hp = 20;
+}
+
+// UPDATE
+function update() {
+
+distance += speed;
+
+// jump
+if(keys["Space"] && player.onGround){
+    player.vy = -12;
+    player.onGround = false;
+}
+
+// gravity
+player.vy += 0.6;
+player.y += player.vy;
+
+if(player.y >= 350){
+    player.y = 350;
+    player.vy = 0;
+    player.onGround = true;
+}
+
+// spawn obstacles (only in run mode)
+if(state === "run" && Math.random() < 0.03){
+    spawnObstacle();
+}
+
+// move obstacles
+for(let o of obstacles){
+    o.x -= speed;
+}
+
+// COLLISION (RED = DEATH)
+for(let o of obstacles){
+    if(
+        player.x < o.x + o.w &&
+        player.x + player.w > o.x &&
+        player.y < o.y + o.h &&
+        player.y + player.h > o.y
+    ){
+        if(o.type === "red"){
+            reset(); // instant death
+        } else {
+            o.x = -999;
+        }
+    }
+}
+
+// transition to boss
+if(distance > 2000 && !bossData.active){
+    state = "boss";
+    bossData.active = true;
+}
+
+// BOSS CHASE
+if(state === "boss"){
+
+    bossData.x -= speed + 3;
+
+    // boss catches player
+    if(bossData.x < player.x + 50){
+        reset();
+    }
+
+    // player can “attack” boss by jumping on it
+    if(
+        player.x < bossData.x + bossData.w &&
+        player.x + player.w > bossData.x &&
+        player.y + player.h > bossData.y &&
+        player.y < bossData.y + bossData.h
+    ){
+        if(player.vy > 0){
+            bossData.hp--;
+            player.vy = -10;
+        }
+    }
+
+    if(bossData.hp <= 0){
+        alert("Boss defeated!");
+        reset();
+    }
+}
+
+}
+
+// DRAW
+function draw() {
+
+ctx.clearRect(0,0,800,450);
+
+// ground
+ctx.fillStyle = "#222";
+ctx.fillRect(0,380,800,70);
+
+// obstacles
+for(let o of obstacles){
+    if(o.type === "red"){
+        ctx.fillStyle = "red";
+    } else {
+        ctx.fillStyle = "green";
+    }
+    ctx.fillRect(o.x,o.y,o.w,o.h);
+}
+
+// player
+ctx.fillStyle = "blue";
+ctx.fillRect(player.x, player.y, player.w, player.h);
+
+// boss
+if(state === "boss"){
+    ctx.fillStyle = "purple";
+    ctx.fillRect(bossData.x, bossData.y, bossData.w, bossData.h);
+
+    ctx.fillStyle = "white";
+    ctx.fillText("BOSS HP: " + bossData.hp, 20, 40);
+}
+
+// UI
+ctx.fillStyle = "white";
+ctx.fillText("Distance: " + Math.floor(distance), 20, 20);
+
+}
+
+// LOOP
+function loop(){
+update();
+draw();
+requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
